@@ -31,8 +31,8 @@ export function loadGameStatuses(): GameStatusEntry[] {
     return [];
 }
 
-export async function syncGameStatuses(): Promise<GameStatusEntry[]> {
-    const response = await requestStatuses(STATUS_API_URL);
+export async function syncGameStatuses(signal?: AbortSignal): Promise<GameStatusEntry[]> {
+    const response = await requestStatuses(STATUS_API_URL, { signal });
     const statuses: unknown = await response.json();
     if (!Array.isArray(statuses)) throw new Error("The API returned an invalid game status list.");
     return statuses as GameStatusEntry[];

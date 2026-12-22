@@ -8,11 +8,12 @@ export interface GameSession {
 }
 
 // UI gating only. The API must independently authorize every write.
-export async function getGameSession(): Promise<GameSession> {
+export async function getGameSession(signal?: AbortSignal): Promise<GameSession> {
     const response = await fetch(`${API_ORIGIN}/.auth/me`, {
         credentials: "include",
         cache: "no-store",
         redirect: "error",
+        signal,
     });
     if (response.status === 401) return { signedIn: false, canEdit: false };
     if (!response.ok) throw new Error("Unable to check sign-in. Please try again.");

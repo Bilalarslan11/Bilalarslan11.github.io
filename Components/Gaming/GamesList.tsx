@@ -10,6 +10,7 @@ interface GamesListProps {
     valueLabel: string;
     showStatusButton?: boolean;
     disableLink?: boolean;
+    statusPending?: boolean;
 }
 
 const GamesList: React.FC<GamesListProps> = ({
@@ -19,6 +20,7 @@ const GamesList: React.FC<GamesListProps> = ({
     valueLabel,
     showStatusButton,
     disableLink,
+    statusPending,
 }) => {
     return (
         <div className="w-[90%] max-w-[112rem] mx-auto pb-16">
@@ -32,6 +34,7 @@ const GamesList: React.FC<GamesListProps> = ({
                         valueLabel={valueLabel}
                         showStatusButton={showStatusButton}
                         disableLink={disableLink}
+                        statusPending={statusPending}
                     />
                 ))}
             </div>

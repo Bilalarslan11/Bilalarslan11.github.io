@@ -1,3 +1,5 @@
+import { LoadingSpinner } from "@/Components/Gaming/GamesLoading";
+import styles from "@/styles/games-loading.module.css";
 import { Game } from "@/models/Game";
 import {
     clearGameStatus,
@@ -17,6 +19,7 @@ interface Props {
     valueLabel: string; // label under the numeric value (e.g., 'hours' or '/ 100')
     showStatusButton?: boolean;
     disableLink?: boolean;
+    statusPending?: boolean;
 }
 
 const CrownIcon: React.FC<{ rank: number }> = ({ rank }) => {
@@ -73,11 +76,16 @@ const GameCard = ({
     valueLabel,
     showStatusButton,
     disableLink,
+    statusPending,
 }: Props) => {
     const [currentStatus, setCurrentStatus] = useState<GameStatus | null>(null);
     const [showStatusModal, setShowStatusModal] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
+    const [coverResult, setCoverResult] = useState<{ source: string; failed: boolean } | null>(null);
+    const coverFailed = !game.image || (coverResult?.source === game.image && coverResult.failed);
+    const coverLoading = !coverFailed && coverResult?.source !== game.image;
+    const finishCover = (failed: boolean) => setCoverResult({ source: game.image, failed });
 
     useEffect(() => {
         if (!showStatusButton) setShowStatusModal(false);
@@ -148,21 +156,27 @@ const GameCard = ({
             {disableLink ? (
                 <div className="block">
                     <div className="relative bg-transparent transition-transform duration-300 min-w-0 w-full hover:scale-105 cursor-pointer">
-                        <div className="relative aspect-square bg-gray-700 overflow-hidden rounded-lg mb-2">
-                            {game.image.startsWith('http') ? (
+                        <div className={`relative aspect-square bg-gray-700 overflow-hidden rounded-lg mb-2 ${coverLoading ? styles.coverLoading : ""}`}>
+                            {coverFailed ? (
+                                <div className={styles.coverUnavailable}>Cover unavailable</div>
+                            ) : game.image.startsWith("http") ? (
                                 <img
                                     src={game.image}
                                     alt={game.title}
-                                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 rounded-lg hover:scale-110"
+                                    className={`absolute inset-0 w-full h-full object-cover rounded-lg hover:scale-110 ${coverLoading ? styles.coverPending : styles.coverReady}`}
                                     loading="lazy"
                                     referrerPolicy="no-referrer"
+                                    onLoad={() => finishCover(false)}
+                                    onError={() => finishCover(true)}
                                 />
                             ) : (
                                 <Image
                                     src={game.image}
                                     alt={game.title}
                                     fill
-                                    className="object-cover transition-transform duration-300 rounded-lg hover:scale-110"
+                                    className={`object-cover rounded-lg hover:scale-110 ${coverLoading ? styles.coverPending : styles.coverReady}`}
+                                    onLoad={() => finishCover(false)}
+                                    onError={() => finishCover(true)}
                                 />
                             )}
                             {showStatusButton && (
@@ -176,10 +190,13 @@ const GameCard = ({
                             )}
                             {/* Status + 100% and DLC indicators */}
                             <div className="absolute bottom-2 right-2 flex gap-1">
+                                {statusPending && !currentStatus && (
+                                    <span className={styles.statusPlaceholder} aria-hidden="true"><i /><i /><i /></span>
+                                )}
                                 {currentStatus && (
                                     <div
                                         className={
-                                            `flex items-center gap-1 text-[10px] sm:text-xs px-2 py-1 sm:px-3 sm:py-1 rounded-full font-bold shadow-xl border-2 ring-2 ring-offset-1 backdrop-blur-sm ` +
+                                            `${styles.statusReveal} flex items-center gap-1 text-[10px] sm:text-xs px-2 py-1 sm:px-3 sm:py-1 rounded-full font-bold shadow-xl border-2 ring-2 ring-offset-1 backdrop-blur-sm ` +
                                             (currentStatus === "Completed"
                                                 ? "bg-green-600 text-white border-green-400 ring-green-300/40"
                                                 : currentStatus === "Quit"
@@ -379,6 +396,7 @@ const GameCard = ({
                         </h3>
 
                         {saveError && <p role="alert" className="mb-4 text-red-400">{saveError}</p>}
+                        {isLoading && <div role="status" className={styles.saveFeedback}><LoadingSpinner /> Saving your progress…</div>}
                         <div className="space-y-3">
                             {(
                                 ["Playing", "Completed", "Quit"] as GameStatus[]
