@@ -1,11 +1,11 @@
-import GameFilter from "@/Components/Gaming/GameFilter";
-import GamesList from "@/Components/Gaming/GamesList";
+import RankedGamesCatalog from "@/Components/Gaming/RankedGamesCatalog";
 import GamingPageLayout from "@/Components/Gaming/GamingPageLayout";
 import { GamesSkeleton, LoadingSpinner } from "@/Components/Gaming/GamesLoading";
 import { Game } from "@/models/Game";
 import { GameStatusEntry, syncGameStatuses } from "@/utils/gameStatusManager";
 import { upgradeImageUrl } from "@/utils/imageUtils";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { releaseYearFromTimestamp } from "@/utils/rankedGameFilters";
 import { getGameSession, ownerConfigured, signIn, signOut, type GameSession } from "@/utils/gameAuth";
 import styles from "@/styles/games-loading.module.css";
 
@@ -34,7 +34,6 @@ const Gaming = () => {
     const scrollToSection = () => closeNav();
 
     const [games, setGames] = useState<Game[]>([]);
-    const [filteredGames, setFilteredGames] = useState<Game[]>([]);
     const [gameStatuses, setGameStatuses] = useState<GameStatusEntry[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [session, setSession] = useState<GameSession>({ signedIn: false, canEdit: false });
@@ -170,7 +169,6 @@ const Gaming = () => {
     useEffect(() => {
         if (!session.canEdit) {
             setGames([]);
-            setFilteredGames([]);
             setGamesLoading(true);
             setError(null);
             return;
@@ -208,6 +206,8 @@ const Gaming = () => {
                 type RawGame = {
                     id?: number;
                     name?: string;
+                    rank?: number;
+                    first_release_date?: number;
                     rating?: number;
                     weightedRating?: number;
                     cover?: { url?: string } | string;
@@ -232,14 +232,14 @@ const Gaming = () => {
                     }
                     return {
                         id: g.id ?? idx + 1,
-                        rank: idx + 1,
+                        rank: typeof g.rank === "number" && Number.isInteger(g.rank) && g.rank > 0 ? g.rank : idx + 1,
                         title: g.name ?? "Untitled",
                         producer: "",
                         hours: Math.round(g.rating ?? 0),
                         image: coverUrl,
                         rating: Number(g.weightedRating ?? g.rating ?? 0),
                         console: "",
-                        year: "",
+                        year: releaseYearFromTimestamp(g.first_release_date),
                         genre: "",
                         company: "",
                         credits: "",
@@ -250,13 +250,11 @@ const Gaming = () => {
 
                 if (!cancelled) {
                     setGames(normalized);
-                    setFilteredGames(normalized);
                 }
             } catch (e) {
                 if (!cancelled) {
                     setError(controller.signal.aborted ? "The request timed out. Please try again." : e instanceof Error ? e.message : "Unable to load games.");
                     setGames([]);
-                    setFilteredGames([]);
                 }
             } finally {
                 window.clearTimeout(timeout);
@@ -276,10 +274,6 @@ const Gaming = () => {
         setStatusError(null);
         setStatusesRequest((request) => request + 1);
     };
-
-    const handleFilterChange = useCallback((filtered: Game[]) => {
-        setFilteredGames(filtered);
-    }, []);
 
     const canChangeStatus = session.canEdit && statusesLoaded && !statusesLoading && !statusError && !authAction;
     const authBusy = checkingSession || authAction !== null;
@@ -352,12 +346,9 @@ const Gaming = () => {
                         <div className={styles.listMessage} role="status">No games found.</div>
                     ) : (
                         <div className={styles.reveal}>
-                            <GameFilter games={games} onFilterChange={handleFilterChange}
-                                gameStatuses={canChangeStatus ? gameStatuses : undefined} />
-                            <GamesList games={filteredGames} gameStatuses={gameStatuses}
-                                onStatusUpdate={refreshStatuses} valueLabel="/ 100"
-                                showStatusButton={canChangeStatus}
-                                statusPending={statusesLoading && !statusesLoaded} disableLink />
+                            <RankedGamesCatalog games={games} gameStatuses={gameStatuses}
+                                statusesLoaded={statusesLoaded} statusesLoading={statusesLoading}
+                                canEdit={canChangeStatus} onStatusUpdate={refreshStatuses} />
                         </div>
                     )}
                 </>
